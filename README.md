@@ -82,6 +82,17 @@ docker compose down
 
 This removes the lab container and project network. The temporary Compose file and cached image remain available locally.
 
+## Course projects · Flask and MongoDB
+
+Explore two versions of a training project, preserved with the [original MIT license](curso-devops/projeto_full/LICENSE).
+
+| Directory | What to inspect |
+| --- | --- |
+| [rest-api-flask](curso-devops/rest-api-flask/) | [Compose stack](curso-devops/rest-api-flask/docker-compose.yml), [API tests](curso-devops/rest-api-flask/tests/test_application.py) and a [CI/CD example](curso-devops/rest-api-flask/.github/workflows/main.yml) |
+| [projeto_full](curso-devops/projeto_full/) | Course reference implementation with a [Dockerfile](curso-devops/projeto_full/Dockerfile) and [Makefile](curso-devops/projeto_full/Makefile) |
+
+These are local exercises with example database credentials. Run only one stack at a time on an isolated development machine. Both use port 5000 and the same MongoDB container name. The nested workflow is for reference and does not deploy from this repository.
+
 ## Roadmap
 
 | Status | Exercise | Question |
