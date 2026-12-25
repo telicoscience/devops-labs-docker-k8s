@@ -23,4 +23,4 @@ The directories below are scaffolding. The cluster, manifests and dashboards are
 
 ## Related project
 
-The [Python DevOps Lab](https://github.com/telicoscience/rest-api-flask) covers Flask, MongoDB and the AWS delivery path. The earlier course files and their original license remain in the [archive branch](https://github.com/telicoscience/devops-labs-docker-k8s/tree/archive/flask-course-labs/curso-devops).
+The [Python DevOps Lab](https://github.com/telicoscience/devops-lab-python-flask) covers Flask, MongoDB and the AWS delivery path. The earlier course files and their original license remain in the [archive branch](https://github.com/telicoscience/devops-labs-docker-k8s/tree/archive/flask-course-labs/curso-devops).
