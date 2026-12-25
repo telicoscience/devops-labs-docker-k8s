@@ -1,6 +1,6 @@
 from flask import jsonify
 from flask_restful import Resource, reqparse
-from mongoengine import NotUniqueError
+from mongoengine import NotUniqueError, ValidationError
 from .model import UserModel
 import re
 
@@ -42,12 +42,12 @@ class OlaMundo(Resource):
         return 'Olá mundo'
 
 
-class User(Resource):
+class CreateUser(Resource):
 
     def validate_cpf(self, cpf):
 
         # Has the correct mask?
-        if not re.match(r'\d{3}\.\d{3}\.\d{3}-\d{2}', cpf):
+        if not re.fullmatch(r'\d{3}\.\d{3}\.\d{3}-\d{2}', cpf):
             return False
 
         # Grab only numbers
@@ -82,9 +82,13 @@ class User(Resource):
         try:
             response = UserModel(**data).save()
             return {"message": "User %s successfully created!" % response.id}
+        except ValidationError:
+            return {"message": "Invalid user data."}, 400
         except NotUniqueError:
             return {"message": "CPF already exists in database!"}, 400
 
+
+class User(Resource):
     def get(self, cpf):
         response = UserModel.objects(cpf=cpf)
 

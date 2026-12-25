@@ -1,5 +1,4 @@
 import os
-from mongomock import MongoClient
 
 
 class DevConfig:
@@ -8,7 +7,9 @@ class DevConfig:
         'db': os.getenv('MONGODB_DB'),
         'host': os.getenv('MONGODB_HOST'),
         'username': os.getenv('MONGODB_USERNAME'),
-        'password': os.getenv('MONGODB_PASSWORD')
+        'password': os.getenv('MONGODB_PASSWORD'),
+        'authentication_source': 'admin',
+        'uuidRepresentation': 'standard'
     }
 
 
@@ -26,15 +27,4 @@ class ProdConfig:
           MONGODB_HOST,
           MONGODB_DB
         )
-    }
-
-
-class MockConfig:
-
-    MONGODB_SETTINGS = {
-        'db': 'users',
-        'host': 'localhost',  # Host padrão
-        'port': 27017,  # Porta padrão
-        'mongo_client_class': MongoClient  # Usando mongomock.MongoClient
-
     }

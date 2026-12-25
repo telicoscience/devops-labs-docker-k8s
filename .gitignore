@@ -8,3 +8,4 @@ __pycache__/
 .vercel/
 .vscode/
 *.zip
+!**/.env.example

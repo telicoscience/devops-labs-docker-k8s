@@ -1,12 +1,12 @@
-VERCEL_PROJECT = rest-api-flask 
+VERCEL_PROJECT = rest-api-flask
 
-test: 
+test:
 	@flake8 . --exclude .venv
 	@pytest -v --disable-warnings
-compose: 
-	@docker compose build 
+compose:
+	@docker compose build
 	@docker compose up
-heroku: 
+heroku:
 	@heroku container:push -a $(APP) web
 	@heroku container:release -a $(APP) web
 vercel:

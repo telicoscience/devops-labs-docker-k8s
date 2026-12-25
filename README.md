@@ -1,108 +1,53 @@
 # DevOps Labs · Docker to Kubernetes
 
-**Lab 01 · Diagnose a local HTTP outage**  
-Docker Compose · Nginx · Linux · Incident response
+Two local exercises explore the same question at different layers of a web service. **What can we learn from a successful HTTP response, and what still needs to be checked?**
 
-A web endpoint stops responding. Is the application returning an error, or is there no server listening? This hands-on exercise uses a controlled outage to show how to tell the difference.
+[HTTP outage](labs/01-http-outage/) · [Flask API](curso-devops/rest-api-flask/) · [Engineering roadmap](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1)
 
-[Run the lab](#1-establish-a-baseline) · [Diagnose the outage](#3-investigate) · [Verify recovery](#4-restore-and-verify) · [Roadmap](#roadmap)
+| Start here | What you do | Evidence to collect |
+| --- | --- | --- |
+| [01 · Nginx outage](labs/01-http-outage/) | Stop a container, inspect its status and logs, then restore it. | Compare the curl exit code with the HTTP status before and after recovery. |
+| [02 · Flask and MongoDB](curso-devops/rest-api-flask/) | Test the API in isolation, then run two containers and query the database through Flask. | Compare the response from `/` with the one from `/users`. Only the second reads MongoDB. |
 
-```mermaid
-flowchart LR
-    A[curl] -->|127.0.0.1 port 18080| B[Docker port mapping]
-    B -->|port 80| C[Nginx]
-    D[Docker Compose] -. stop / start .-> C
-```
+The labs are independent. The first uses port **18080** and the second uses **5000**. Both are local training environments. Use synthetic records only.
 
-## 1. Establish a baseline
+## Run the API tests
 
-Use a local Linux or macOS terminal with Docker running, Compose v2 and curl. Keep the same shell throughout. The commands create a temporary directory and bind the web server to the loopback interface. Use a machine where port 18080 is free.
+From the repository root on Linux or macOS, use Python 3.12 and Make. The suite uses an in-memory MongoDB substitute, so Docker is optional for this step.
 
 ```bash
-lab_dir=$(mktemp -d) && cd "$lab_dir"
-cat > compose.yaml <<'YAML'
-services:
-  web:
-    image: nginx:alpine
-    ports:
-      - "127.0.0.1:18080:80"
-YAML
-
-docker compose config --quiet
-docker compose up -d
-url=http://127.0.0.1:18080/
-curl --retry 5 --retry-connrefused -sS -o /dev/null -w 'HTTP %{http_code}\n' "$url"
+python3.12 -m venv .venv
+. .venv/bin/activate
+python -m pip install -r curso-devops/rest-api-flask/requirements-dev.txt
+make test
 ```
 
-**Expected result** — HTTP 200. If startup fails, check Docker, the image pull and the host port before proceeding.
+The [root Makefile](Makefile) delegates to the working API. For containers, follow the [local setup](curso-devops/rest-api-flask/README.md#run-with-docker-compose) first. For the Nginx outage, follow the [incident guide](labs/01-http-outage/README.md).
 
-## 2. Trigger a controlled outage
+## Repository guide
 
-Stop only the lab web service and repeat the request.
-
-```bash
-docker compose stop web
-curl -sS --max-time 3 -o /dev/null -w 'HTTP %{http_code}\n' "$url"
-echo "curl exit code = $?"
-```
-
-Expect a nonzero exit code. A connection refusal typically produces exit code 7. The displayed 000 means curl received no HTTP response. An HTTP 500 would mean a server actually answered.
-
-## 3. Investigate
-
-```bash
-docker compose ps -a
-docker compose logs --tail 20 web
-```
-
-| Signal | Interpretation |
+| Path | Role |
 | --- | --- |
-| The container is listed as exited | The web process has stopped. A clean shutdown can still cause downtime. |
-| An earlier GET succeeded | The endpoint worked before the interruption. |
-| No new access log for the failed request | Consistent with failure before Nginx could handle the request. Check container state alongside logs. |
-
-**Decision** — Start the existing container. The deliberate stop explains the outage, so rebuilding the image would add an unnecessary variable.
-
-## 4. Restore and verify
-
-```bash
-docker compose start web
-docker compose ps
-curl --retry 5 --retry-connrefused -sS -o /dev/null -w 'HTTP %{http_code}\n' "$url"
-docker compose logs --tail 5 web
-```
-
-Recovery requires both a running container and a fresh HTTP 200. Match the request to a new access log entry.
-
-### Clean up
-
-```bash
-docker compose down
-```
-
-This removes the lab container and project network. The temporary Compose file and cached image remain available locally.
-
-## Course projects · Flask and MongoDB
-
-Explore two versions of a training project, preserved with the [original MIT license](curso-devops/projeto_full/LICENSE).
-
-| Directory | What to inspect |
-| --- | --- |
-| [rest-api-flask](curso-devops/rest-api-flask/) | [Compose stack](curso-devops/rest-api-flask/docker-compose.yml), [API tests](curso-devops/rest-api-flask/tests/test_application.py) and a [CI/CD example](curso-devops/rest-api-flask/.github/workflows/main.yml) |
-| [projeto_full](curso-devops/projeto_full/) | Course reference implementation with a [Dockerfile](curso-devops/projeto_full/Dockerfile) and [Makefile](curso-devops/projeto_full/Makefile) |
-
-These are local exercises with example database credentials. Run only one stack at a time on an isolated development machine. Both use port 5000 and the same MongoDB container name. The nested workflow is for reference and does not deploy from this repository.
+| [labs/01-http-outage](labs/01-http-outage/) | Standalone Compose file and recovery procedure. |
+| [curso-devops/rest-api-flask](curso-devops/rest-api-flask/) | Active course adaptation. Make changes and run tests here. |
+| [curso-devops/projeto_full](curso-devops/projeto_full/) | Course reference for comparison, with the [original MIT notice](curso-devops/projeto_full/LICENSE). Excluded from default test discovery. |
+| [curso-devops/reference](curso-devops/reference/) | Archived dependency list from the course bundle. |
 
 ## Roadmap
 
-| Status | Exercise | Question |
+The [tracking issue](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1) holds the acceptance criteria and dependencies. The numbers below are GitHub issue numbers.
+
+| Workstream | Current state | Issues |
 | --- | --- | --- |
-| Available in this README | Docker Compose outage | Can a clean exit cause an outage? |
-| Planned | Health checks and monitoring | How can we detect an unresponsive process that is still running? |
-| Planned | Kubernetes probes | When should a pod stop receiving traffic, and when should it restart? |
+| API and automation | Local tests and Compose configuration available. Authentication, readiness checks and active CI remain open. | [#2](https://github.com/telicoscience/devops-labs-docker-k8s/issues/2)–[#5](https://github.com/telicoscience/devops-labs-docker-k8s/issues/5) |
+| Delivery and orchestration | Planned image scanning, GHCR releases and local Kubernetes. | [#6](https://github.com/telicoscience/devops-labs-docker-k8s/issues/6)–[#9](https://github.com/telicoscience/devops-labs-docker-k8s/issues/9) |
+| Operations | Planned metrics, logging, Terraform and Ansible. | [#10](https://github.com/telicoscience/devops-labs-docker-k8s/issues/10)–[#13](https://github.com/telicoscience/devops-labs-docker-k8s/issues/13) |
+| Recovery | Planned end-to-end incident drill with a measured recovery report. | [#14](https://github.com/telicoscience/devops-labs-docker-k8s/issues/14) |
+
+The [Vercel workflow](curso-devops/rest-api-flask/examples/vercel-workflow.yml) is a historical example. This repository has no active deployment workflow.
 
 ## Related work
 
-In [EduTrack](https://github.com/telicoscience/EduTrack-Microservices), I use [Docker Compose](https://github.com/telicoscience/EduTrack-Microservices/blob/main/docker-compose.yml) to run six PostgreSQL databases and RabbitMQ locally. The [notification service design](https://github.com/telicoscience/EduTrack-Microservices/blob/main/docs/messaging-and-notifications.md) explores a different failure mode — what happens when a consumer cannot process a message.
+[EduTrack](https://github.com/telicoscience/EduTrack-Microservices) uses [Compose](https://github.com/telicoscience/EduTrack-Microservices/blob/main/docker-compose.yml) to run PostgreSQL databases and RabbitMQ locally. Its [messaging design](https://github.com/telicoscience/EduTrack-Microservices/blob/main/docs/messaging-and-notifications.md) explores how a consumer recovers when it cannot process a notification.
 
 [Télico Oliveira](https://github.com/telicoscience) · [Portfolio](https://telicooliveira.com.br)
