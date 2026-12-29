@@ -1,0 +1,36 @@
+{
+  "baseline": [
+    {
+      "curl_exit": 0,
+      "http": 200
+    },
+    {
+      "curl_exit": 0,
+      "http": 200
+    },
+    {
+      "curl_exit": 0,
+      "http": 200
+    }
+  ],
+  "fault": [
+    {
+      "curl_exit": 7,
+      "http": 0
+    }
+  ],
+  "recovery": [
+    {
+      "curl_exit": 0,
+      "http": 200
+    },
+    {
+      "curl_exit": 0,
+      "http": 200
+    },
+    {
+      "curl_exit": 0,
+      "http": 200
+    }
+  ]
+}
