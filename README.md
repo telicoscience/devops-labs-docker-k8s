@@ -2,11 +2,11 @@
 
 Can a service stay available while a rollout fails? This project designs 15 local incidents that compare what a client sees with what Docker or Kubernetes reports.
 
-[Roadmap](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1) · [Sprint order](docs/roadmap.md) · [Manual Nginx lab](labs/01-http-outage/) · [Bootstrap prompt](docs/bootstrap-prompt.md)
+[Architecture](docs/architecture.md) · [Roadmap](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1) · [Sprint order](docs/roadmap.md) · [Manual Nginx lab](labs/01-http-outage/) · [Bootstrap prompt](docs/bootstrap-prompt.md)
 
 ## Available now
 
-The Python CLI lists all 15 designs, prints their investigation plans, checks local tool discovery and validates HTTP samples offline. L01 has a [manual Docker Compose runbook](labs/01-http-outage/README.md). L02–L15 are plans. Cluster operations, live fault injection and automatic recovery are tracked in [#8](https://github.com/telicoscience/devops-labs-docker-k8s/issues/8) and [#17](https://github.com/telicoscience/devops-labs-docker-k8s/issues/17).
+The Python CLI lists all 15 designs, shows their topology and investigation plans, checks local tool discovery and validates HTTP samples offline. L01 has a [manual Docker Compose runbook](labs/01-http-outage/README.md). L02–L15 are plans. Cluster operations, live fault injection and automatic recovery are tracked in [#8](https://github.com/telicoscience/devops-labs-docker-k8s/issues/8) and [#17](https://github.com/telicoscience/devops-labs-docker-k8s/issues/17).
 
 ### Try it without a cluster
 
@@ -17,6 +17,7 @@ python3 -m venv .venv
 . .venv/bin/activate
 python -m pip install .
 k8s-lab scenarios list
+k8s-lab topology node
 k8s-lab plan crashloop
 k8s-lab plan L05 --json
 k8s-lab verify L01 --input tests/fixtures/http-synthetic.json

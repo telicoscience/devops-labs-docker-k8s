@@ -6,7 +6,7 @@ import shutil
 import sys
 from pathlib import Path
 
-from . import catalog
+from . import catalog, topology
 from .evidence import verify_http
 
 
@@ -17,12 +17,14 @@ def parser() -> argparse.ArgumentParser:
     listing = scenarios.add_subparsers(required=True).add_parser("list")
     plan = commands.add_parser("plan", help="show a drill without executing it")
     plan.add_argument("scenario", help="ID, number or slug, e.g. L02, 02 or crashloop")
+    layout = commands.add_parser("topology", help="inspect the proposed runtime and controls")
+    layout.add_argument("scenario", help="ID, two-digit number or slug")
     doctor = commands.add_parser("doctor", help="check executable discovery on PATH only")
     doctor.add_argument("--profile", choices=("compose", "kind"), default="kind")
     verify = commands.add_parser("verify", help="validate L01 client observations offline")
     verify.add_argument("scenario", choices=("L01",))
     verify.add_argument("--input", type=Path, required=True)
-    for command in (listing, plan, doctor, verify):
+    for command in (listing, plan, layout, doctor, verify):
         command.add_argument("--json", action="store_true", help="emit JSON")
     return root
 
@@ -35,6 +37,9 @@ def dispatch(args):
             for r in rows
         ]
         return rows, lines, 0
+    if args.command == "topology":
+        spec = topology.describe(catalog.lookup(args.scenario))
+        return spec, topology.render(spec), 0
     if args.command == "plan":
         row = catalog.lookup(args.scenario)
         lines = ["{id} · {name} · {status} · {priority} · {sprint} · #{issue}".format(**row),

@@ -30,3 +30,4 @@ jobs:
           cd "$RUNNER_TEMP"
           k8s-lab scenarios list
           k8s-lab plan crashloop --json
+          k8s-lab topology node --json

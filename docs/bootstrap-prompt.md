@@ -8,7 +8,7 @@ Act as a platform engineer and Python maintainer. Work in [telicoscience/devops-
 
 ## Inspect before editing
 
-1. Read repository instructions, status, branches, current PRs, [roadmap #1](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1), [#15](https://github.com/telicoscience/devops-labs-docker-k8s/issues/15) and [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16). Read the 15 linked lab briefs. Check for a pending foundation PR before starting from main. Reuse existing work and preserve local changes, the Nginx runbook and the course archive.
+1. Read repository instructions, status, branches, current PRs, [roadmap #1](https://github.com/telicoscience/devops-labs-docker-k8s/issues/1), [#15](https://github.com/telicoscience/devops-labs-docker-k8s/issues/15), [architecture](architecture.md) and [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16). Read the 15 linked lab briefs. Check for a pending foundation PR before starting from main. Reuse existing work and preserve local changes, the Nginx runbook and the course archive.
 2. Work in a dedicated branch. If this foundation already exists, audit it against the acceptance criteria, fix only demonstrated gaps and run the tests again. Do not duplicate issues, overwrite a working CLI, close tasks without evidence, merge or publish a release.
 3. Scope this run to S00. Build a functional, offline planning CLI and the initial test gates. Do not operate a cluster, install system services, provision cloud infrastructure or simulate completed incidents. If the foundation passes, report the next unblocked S01 work.
 
@@ -16,7 +16,7 @@ Act as a platform engineer and Python maintainer. Work in [telicoscience/devops-
 
 - A Python 3.11+ package with a src layout, pyproject.toml, a console entry point named `k8s-lab` and module invocation. Use argparse, importlib.resources and unittest. No runtime dependency or checkout path for offline commands.
 - A single versioned catalog packaged in the wheel. Include the ID, slug, title, sprint, priority, GitHub issue, dependency numbers, implementation status and ten nonempty scenario-specific steps for every row below. Use the GitHub briefs for expected evidence. Reject duplicates, invalid metadata and malformed steps. Check dependency order.
-- `scenarios list`, `plan <ID|number|slug>`, `doctor --profile compose|kind` and `verify L01 --input PATH`. Support --json on every leaf command, stable exit codes (0 pass, 1 failed check, 2 invalid input), actionable errors and no stack traces for expected errors. Doctor checks PATH only. Do not execute untrusted configuration or contact the cluster during discovery.
+- `scenarios list`, `plan <ID|number|slug>`, `doctor --profile compose|kind`, `topology <ID|number|slug>` and `verify L01 --input PATH`. Support --json on every leaf command, stable exit codes (0 pass, 1 failed check, 2 invalid input), actionable errors and no stack traces for expected errors. Doctor checks PATH only. Do not execute untrusted configuration or contact the cluster during discovery.
 - Verify HTTP samples with three exact HTTP 200s and successful curl exits in each healthy phase, and at least one recorded transport failure (curl 7 or 28, HTTP 0) during the outage. Ensure 404, 500, missing fault and malformed input fail. Label fixtures synthetic. A client check alone cannot certify a drill.
 - Include a concise README with copyable commands, current versus planned functionality, an ordered roadmap, contributor instructions, an evidence contract and a blameless postmortem template. Omit empty placeholder directories. Keep the existing Compose exercise accessible.
 - Provide a read-only GitHub Actions workflow on pull requests and pushes to main. Pin action commits, bound execution time, build and install wheels on Python 3.11–3.13, run tests, then smoke-test from outside the checkout. Do not claim the later integration gates are shipped.
@@ -68,6 +68,7 @@ k8s-lab verify L01 --input tests/fixtures/http-synthetic.json --json
   python -c 'import json; assert len(json.load(open("scenarios.json"))) == 15'
   k8s-lab plan crashloop --json
   python -m k8s_lab plan L15
+  k8s-lab topology node --json
   if k8s-lab plan L99; then exit 1; else test "$?" -eq 2; fi
 )
 ```

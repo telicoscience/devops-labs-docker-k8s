@@ -6,6 +6,8 @@ Build a local reliability lab where a reviewer can reproduce a failure, challeng
 
 ## Execution order
 
+See the [architecture and delivery gates](architecture.md). Only the offline checks in #16 block S01. Its Compose and kind jobs follow their respective implementations.
+
 Start with [#15](https://github.com/telicoscience/devops-labs-docker-k8s/issues/15) and [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16). Sprints are delivery increments, not deadlines. Work in the order below, following each ticket’s dependencies. Keep one drill in progress per environment. Each sprint ends with a reproducible demo.
 
 - **P0 · S00–S03** — unblock a safe, repeatable core and five distinct incidents.
@@ -31,8 +33,8 @@ Install the CLI from a clean checkout, validate all 15 plans and exercise failur
 
 Run the Compose drill twice and create and remove a dedicated kind cluster twice without touching the default context.
 
-- [#8](https://github.com/telicoscience/devops-labs-docker-k8s/issues/8) — Create and destroy an isolated kind cluster (after [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16))
-- [#19](https://github.com/telicoscience/devops-labs-docker-k8s/issues/19) — L01 · HTTP outage in Docker Compose (after [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16))
+- [#8](https://github.com/telicoscience/devops-labs-docker-k8s/issues/8) — Create and destroy an isolated kind cluster (after [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16) offline checks)
+- [#19](https://github.com/telicoscience/devops-labs-docker-k8s/issues/19) — L01 · HTTP outage in Docker Compose (after [#16](https://github.com/telicoscience/devops-labs-docker-k8s/issues/16) offline checks)
 
 ### S02 · P0 · Make the first Kubernetes incident reproducible
 

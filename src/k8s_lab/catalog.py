@@ -2,6 +2,7 @@
 
 import json
 import re
+from graphlib import CycleError, TopologicalSorter
 from importlib.resources import files
 
 FIELDS = (
@@ -44,6 +45,17 @@ def validate(data: dict) -> list[dict]:
             raise ValueError(f"incomplete contract for {expected}")
         slugs.add(slug)
         issues.add(issue)
+
+    # Non-lab issues are external milestones. Validate the edges between labs.
+    schedule = {r["issue"]: r["sprint"] for r in rows}
+    graph = {r["issue"]: set(r["depends_on"]) & issues for r in rows}
+    try:
+        TopologicalSorter(graph).prepare()
+    except CycleError as exc:
+        raise ValueError("dependency cycle between scenarios") from exc
+    for issue, prerequisites in graph.items():
+        if any(schedule[dep] > schedule[issue] for dep in prerequisites):
+            raise ValueError(f"issue #{issue} depends on a later sprint")
     return rows
 
 
