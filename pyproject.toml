@@ -1,0 +1,19 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "k8s-lab"
+version = "0.1.0"
+description = "Plan local reliability drills and validate incident evidence offline"
+requires-python = ">=3.11"
+dependencies = []
+
+[project.scripts]
+k8s-lab = "k8s_lab.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.setuptools.package-data]
+k8s_lab = ["catalog.json"]

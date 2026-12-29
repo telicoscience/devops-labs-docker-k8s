@@ -9,3 +9,9 @@ __pycache__/
 .vscode/
 *.zip
 !**/.env.example
+
+/build/
+/dist/
+*.egg-info/
+/artifacts/
+/.lab/
