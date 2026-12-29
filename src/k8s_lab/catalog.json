@@ -1,0 +1,370 @@
+{
+  "schema_version": 1,
+  "scenarios": [
+    {
+      "id": "L01",
+      "slug": "http-outage",
+      "name": "HTTP outage in Docker Compose",
+      "priority": "P0",
+      "sprint": "S01",
+      "issue": 19,
+      "depends_on": [
+        16
+      ],
+      "status": "manual",
+      "steps": {
+        "Environment": "Pin Nginx by digest, use the existing Compose lab with a unique project name and loopback port 18080. Reject occupied ports and remote daemons.",
+        "Healthy baseline": "Require three consecutive HTTP 200 responses and a matching Nginx access entry.",
+        "Controlled fault": "Stop only the owned web container after saving its ID. Keep a bounded HTTP observer running.",
+        "Observable symptoms": "Observe a transport failure, HTTP code 000 in curl and an exited container.",
+        "Hypotheses": "Compare a stopped process, a wrong port and an HTTP 500 from a running server.",
+        "Investigation and root cause": "Match the port mapping, stop timestamp and last accepted request to the container state. Show why a 500 rules out connection refusal.",
+        "Recovery": "Start the same container, verify its ID and new access log, then remove only this run’s Compose resources.",
+        "Automated test": "Assert healthy → transport failure → three HTTP 200s. Include 404 and 500 negative fixtures even when curl exits zero. Check teardown on interruption.",
+        "Evidence": "Save the request timeline, curl exit status, HTTP codes, Compose state and selected log lines.",
+        "Postmortem": "Quantify downtime and explain why a clean exit can still interrupt service. Add a regression for false-positive recovery."
+      }
+    },
+    {
+      "id": "L02",
+      "slug": "crashloop",
+      "name": "CrashLoopBackOff at startup",
+      "priority": "P0",
+      "sprint": "S02",
+      "issue": 20,
+      "depends_on": [
+        17
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Build a local service that exits with code 42 if APP_MODE is absent. Use one disposable Deployment with Recreate strategy.",
+        "Healthy baseline": "Set APP_MODE=lab and record a Ready pod, restart count and successful response.",
+        "Controlled fault": "Remove APP_MODE from the pod template so the process itself rejects startup. Do not reference a nonexistent required ConfigMap.",
+        "Observable symptoms": "Observe repeated exits, increasing restart count, backoff and no ready endpoint.",
+        "Hypotheses": "Distinguish process rejection, missing image, invalid container configuration and failed probes.",
+        "Investigation and root cause": "Compare events, lastState.terminated.exitCode and kubectl logs --previous. Confirm the sanitized missing-key message and code 42.",
+        "Recovery": "Restore the saved template. Wait for a new healthy revision and compare restart counts on the same replacement pod.",
+        "Automated test": "Wait up to 180 seconds for repeated exits with code 42. Require stable readiness for 30 seconds and successful traffic after recovery. Reject a pull failure.",
+        "Evidence": "Capture pod UIDs, revision, events, previous log, exit code, restart samples and observer results.",
+        "Postmortem": "Explain how configuration validation before rollout would have caught this. Add a missing-key test."
+      }
+    },
+    {
+      "id": "L03",
+      "slug": "imagepull",
+      "name": "ImagePullBackOff from a missing image",
+      "priority": "P0",
+      "sprint": "S03",
+      "issue": 21,
+      "depends_on": [
+        20
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use an isolated local registry reachable from kind nodes, a known digest and a single replica with Recreate strategy.",
+        "Healthy baseline": "Pull the known artifact and verify its running image ID and HTTP response.",
+        "Controlled fault": "Change only the tag to an absent one in the same local registry with pulling enabled.",
+        "Observable symptoms": "Observe ErrImagePull or ImagePullBackOff and no application log from the attempted image.",
+        "Hypotheses": "Compare a missing tag with a registry outage, authentication failure or application crash.",
+        "Investigation and root cause": "Compare events for a missing manifest with successful access to the known digest through the same registry. Confirm the process never ran.",
+        "Recovery": "Restore the recorded digest, await rollout and verify the actual image ID.",
+        "Automated test": "Assert a missing-manifest event, no new process exit, working registry control and healthy restored revision within the deadline.",
+        "Evidence": "Save redacted pull events, image references, revision history and control results.",
+        "Postmortem": "Document the value of digest pinning and add an artifact availability check before release."
+      }
+    },
+    {
+      "id": "L04",
+      "slug": "oom",
+      "name": "OOMKilled under a memory limit",
+      "priority": "P1",
+      "sprint": "S05",
+      "issue": 25,
+      "depends_on": [
+        10
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use a dedicated one-replica fixture with a small container memory limit, bounded allocator and adequate node headroom.",
+        "Healthy baseline": "Confirm steady HTTP responses, low working set and no node MemoryPressure.",
+        "Controlled fault": "Enable a short-lived allocation capped just above the container limit. Stop on first termination or any node pressure.",
+        "Observable symptoms": "Inspect last termination reason OOMKilled, restarts and a dip in readiness.",
+        "Hypotheses": "Distinguish cgroup exhaustion from eviction, a deliberate exit or a failed liveness probe.",
+        "Investigation and root cause": "Correlate limit and memory samples with termination reason and node conditions. Exit code 137 alone is insufficient.",
+        "Recovery": "Disable allocation, restore original limits and confirm the working set stabilizes on the new pod.",
+        "Automated test": "Require OOMKilled and healthy node controls, abort on eviction, then check stable memory and restart count for 60 seconds.",
+        "Evidence": "Store time series, resource settings, termination metadata, node condition and request gaps.",
+        "Postmortem": "Discuss sizing versus a leak and define an early warning test for growth."
+      }
+    },
+    {
+      "id": "L05",
+      "slug": "readiness",
+      "name": "Running pod fails readiness",
+      "priority": "P0",
+      "sprint": "S03",
+      "issue": 22,
+      "depends_on": [
+        20
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use a single replica with separate live and ready paths, a Service and an independent observer.",
+        "Healthy baseline": "Check HTTP 200 on both paths and one ready endpoint.",
+        "Controlled fault": "Toggle only the readiness fixture to HTTP 503 with a bounded automatic reset.",
+        "Observable symptoms": "Observe Running, Ready=False, unchanged restarts and a loss of service traffic.",
+        "Hypotheses": "Compare process failure, a bad selector and deliberate readiness rejection.",
+        "Investigation and root cause": "Match pod UID, successful direct liveness, failed readiness and EndpointSlice readiness. Verify selectors still match.",
+        "Recovery": "Reset readiness, watch the endpoint become eligible and verify service requests without restarting the pod.",
+        "Automated test": "Assert no restart or replacement, failed ready checks and restored traffic over three intervals.",
+        "Evidence": "Save probe history, UID, restart counts, endpoint conditions and Service responses.",
+        "Postmortem": "Explain routing versus restarts. Add a test that temporary dependency loss does not trigger liveness failures."
+      }
+    },
+    {
+      "id": "L06",
+      "slug": "dns",
+      "name": "DNS resolution failure isolated to one client",
+      "priority": "P1",
+      "sprint": "S06",
+      "issue": 27,
+      "depends_on": [
+        11
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Create a disposable client and a healthy peer in the lab namespace with a known Service name and ClusterIP.",
+        "Healthy baseline": "Both clients must resolve the full service name and reach the same response through DNS and IP.",
+        "Controlled fault": "Replace only the test client with a fixture using an isolated, non-resolving local nameserver and short resolver timeouts. Leave CoreDNS untouched.",
+        "Observable symptoms": "Observe lookup failure in one client while direct IP access and the peer lookup still work.",
+        "Hypotheses": "Compare a client override, cluster DNS outage, absent service and blocked HTTP.",
+        "Investigation and root cause": "Inspect the client resolver configuration and compare name and IP requests from both clients. Confirm the Service exists.",
+        "Recovery": "Recreate the client using ClusterFirst, remove the override and repeat both checks.",
+        "Automated test": "Assert bounded DNS failure, success by IP, healthy peer and restored lookup without modifying system namespaces.",
+        "Evidence": "Store sanitized resolver settings, lookup output, timings and the client-by-path result matrix.",
+        "Postmortem": "Describe why the healthy peer limits the blast radius and add a resolver configuration check."
+      }
+    },
+    {
+      "id": "L07",
+      "slug": "selector",
+      "name": "Service selector mismatch",
+      "priority": "P0",
+      "sprint": "S03",
+      "issue": 23,
+      "depends_on": [
+        20
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use an owned Service targeting healthy labeled pods and record the original selector.",
+        "Healthy baseline": "Check ready EndpointSlices, direct pod HTTP and a valid response through the Service.",
+        "Controlled fault": "Patch a single selector value on the test Service to a label no pod carries.",
+        "Observable symptoms": "Service DNS still resolves and pods remain Ready but no eligible backend remains.",
+        "Hypotheses": "Compare label drift, readiness rejection, DNS failure and target-port mismatch.",
+        "Investigation and root cause": "Join selector values to pod labels, inspect EndpointSlices and compare direct pod access to Service traffic.",
+        "Recovery": "Reapply the saved selector and wait for backend membership and request recovery.",
+        "Automated test": "Require zero matching backends during failure, successful direct requests, unchanged pods and restored membership after rollback.",
+        "Evidence": "Save selector diff, pod labels, endpoint counts, DNS result and both HTTP paths.",
+        "Postmortem": "Explain why healthy pods can coexist with an outage. Add a selector-to-template validation test."
+      }
+    },
+    {
+      "id": "L08",
+      "slug": "pending",
+      "name": "Pending pods from unschedulable requests",
+      "priority": "P1",
+      "sprint": "S05",
+      "issue": 26,
+      "depends_on": [
+        10
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Record allocatable CPU on every local worker. Use a disposable canary and a separate healthy control.",
+        "Healthy baseline": "Verify the canary schedules and responds with a modest CPU request.",
+        "Controlled fault": "Set the canary CPU request above the largest worker capacity with consistent limits. Ensure admission permits the change. Allocate no actual load.",
+        "Observable symptoms": "Observe a Pending pod with PodScheduled=False and FailedScheduling.",
+        "Hypotheses": "Compare capacity, taints, affinity and admission rejection.",
+        "Investigation and root cause": "Match the scheduler’s insufficient CPU event to the requested quantity and allocatable capacity. Verify no node was assigned.",
+        "Recovery": "Restore the saved request, wait for placement and check the healthy control remained available.",
+        "Automated test": "Require an admitted pod, unschedulable condition and CPU-specific event before recovery. Fail on admission denial or image errors.",
+        "Evidence": "Record capacity, requests, selected scheduler events, placement and control responses.",
+        "Postmortem": "Explain requests versus usage and add a preflight check for impossible pod sizes."
+      }
+    },
+    {
+      "id": "L09",
+      "slug": "cpu",
+      "name": "CPU throttling and tail latency",
+      "priority": "P1",
+      "sprint": "S05",
+      "issue": 28,
+      "depends_on": [
+        24
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use an instrumented CPU-bound local route, a fixed request rate, cgroup CPU counters and a capped test duration.",
+        "Healthy baseline": "Warm up and measure p95, throughput, throttled periods and node headroom with a generous limit.",
+        "Controlled fault": "Reduce only the fixture CPU limit and keep its request valid. Repeat the identical bounded workload after rollout.",
+        "Observable symptoms": "Expect a higher throttled-period ratio and slower responses, possibly without pod restarts.",
+        "Hypotheses": "Separate CPU quota pressure from a slow dependency, load-generator saturation or node contention.",
+        "Investigation and root cause": "Compare throttled and total period deltas with latency at equal offered load. Inspect node utilization and dropped iterations.",
+        "Recovery": "Restore the CPU budget and rerun the control workload after warm-up.",
+        "Automated test": "Predeclare minimum throttle change and a latency tolerance. Fail inconclusive runs if counters are unavailable or the generator saturates.",
+        "Evidence": "Store cgroup deltas, limits, traffic profile, p95 and node measurements for all three phases.",
+        "Postmortem": "Document the latency versus capacity trade-off and add a bounded performance regression test."
+      }
+    },
+    {
+      "id": "L10",
+      "slug": "database",
+      "name": "PostgreSQL interruption and data integrity",
+      "priority": "P1",
+      "sprint": "S07",
+      "issue": 31,
+      "depends_on": [
+        22,
+        11
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use one isolated PostgreSQL StatefulSet, a retained test volume, a synthetic fixture and bounded connection timeouts.",
+        "Healthy baseline": "Record a deterministic row count and checksum. Confirm a successful read, readiness and a backup restored into an isolated scratch database.",
+        "Controlled fault": "Scale only this owned database to zero for a bounded interval, preserving its volume. Keep a separate live endpoint.",
+        "Observable symptoms": "Observe dependency errors, loss of readiness and a healthy process. Check failed attempts from the external observer.",
+        "Hypotheses": "Compare service DNS, credentials, exhausted pools and an unavailable database.",
+        "Investigation and root cause": "Correlate StatefulSet replica count, database endpoints, successful DNS resolution and bounded connection errors. Exclude authentication errors.",
+        "Recovery": "Restore the previous replica count, await database readiness and reconnect without restarting the API. Verify the checksum before removing test storage.",
+        "Automated test": "Assert bounded client failure and stable liveness, then successful reads, no duplicate writes and matching restored data. Exercise the separate backup check.",
+        "Evidence": "Capture synthetic checksums, endpoint history, retry counts, alert times and recovery latency. Exclude connection strings.",
+        "Postmortem": "Estimate affected requests, discuss retry budgets and add a regression for duplicate writes during reconnect."
+      }
+    },
+    {
+      "id": "L11",
+      "slug": "rollout",
+      "name": "Broken rolling deployment under traffic",
+      "priority": "P1",
+      "sprint": "S07",
+      "issue": 32,
+      "depends_on": [
+        22,
+        24
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use three replicas, a pinned known-good revision, maxUnavailable=0 and maxSurge=1. Run capped traffic through the Service.",
+        "Healthy baseline": "Confirm the healthy revision, sufficient surge capacity and correct version body on every sampled response.",
+        "Controlled fault": "Deploy a local version whose readiness route always fails. Set a bounded progress deadline.",
+        "Observable symptoms": "Observe a stalled rollout with an unready new replica while old replicas continue serving.",
+        "Hypotheses": "Compare readiness regression, lack of surge capacity, image failure and a selector mismatch.",
+        "Investigation and root cause": "Compare ReplicaSets, readiness events and Deployment conditions. Verify which revision served requests and why the new one never joined.",
+        "Recovery": "Have the runner explicitly roll back the owned revision on a failed deadline. Wait for the previous version and full readiness.",
+        "Automated test": "Assert the rollout stalls, no bad version serves traffic, the runner initiates rollback and the healthy version returns within budget.",
+        "Evidence": "Save revision history, progress conditions, response versions, request losses and rollback duration.",
+        "Postmortem": "Separate rollout failure from user impact. Add a pre-release readiness test and justify surge capacity."
+      }
+    },
+    {
+      "id": "L12",
+      "slug": "rbac",
+      "name": "RBAC denial for a namespaced reader",
+      "priority": "P1",
+      "sprint": "S06",
+      "issue": 29,
+      "depends_on": [
+        9
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Create a dedicated service account, namespaced Role and binding for reading one synthetic ConfigMap. Use a separate controller for cleanup.",
+        "Healthy baseline": "Confirm the fixture can read that object and cannot read Secrets. Record the expected identity.",
+        "Controlled fault": "Remove only the lab-owned RoleBinding for the reader. Do not grant cluster privileges.",
+        "Observable symptoms": "Observe HTTP 403 on the permitted read while the controller remains functional.",
+        "Hypotheses": "Compare a missing binding, wrong namespace, unauthenticated client and absent resource.",
+        "Investigation and root cause": "Check the effective service account, namespace, named object and authorization result. Compare the 403 with a controller read.",
+        "Recovery": "Restore the original narrow binding. Recheck positive access and denial of unrelated permissions.",
+        "Automated test": "Require successful read → forbidden → successful read and a negative authorization check for Secrets in every phase.",
+        "Evidence": "Save verb, namespace, resource name, status and binding diff. Never capture tokens or secret values.",
+        "Postmortem": "Explain the minimum permissions required and add a positive and negative permission matrix."
+      }
+    },
+    {
+      "id": "L13",
+      "slug": "network",
+      "name": "NetworkPolicy blocks one authorized client",
+      "priority": "P1",
+      "sprint": "S06",
+      "issue": 30,
+      "depends_on": [
+        18,
+        27
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use the policy-enabled profile, a dedicated server and two local clients. Restrict only server ingress and keep DNS available.",
+        "Healthy baseline": "Verify both callers can reach the HTTP Service, resolve DNS and observe a ready endpoint.",
+        "Controlled fault": "Change only the lab ingress allow selector so one synthetic client loses access while the control still matches.",
+        "Observable symptoms": "Expect a bounded connection failure for one client and a valid HTTP response for the other.",
+        "Hypotheses": "Compare policy selection, DNS, empty endpoints and a stopped listener.",
+        "Investigation and root cause": "Verify endpoint readiness and DNS first. Match both clients’ labels against all policies selecting the server and compare connectivity.",
+        "Recovery": "Restore the saved allow rule without broadening access. Check both clients and a deliberately unauthorized third client.",
+        "Automated test": "Assert the full connectivity matrix before, during and after. Fail the preflight if policy enforcement cannot be demonstrated.",
+        "Evidence": "Capture policy diff, redacted labels, DNS checks, endpoint state and timed connectivity results.",
+        "Postmortem": "Identify the selector mistake and add a connectivity regression for every supported caller."
+      }
+    },
+    {
+      "id": "L14",
+      "slug": "node",
+      "name": "Single worker loss and pod rescheduling",
+      "priority": "P1",
+      "sprint": "S08",
+      "issue": 33,
+      "depends_on": [
+        24,
+        9
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Create a dedicated multi-worker kind cluster with spare capacity, spread stateless replicas and place the observer on another worker.",
+        "Healthy baseline": "Record worker identities, pod placement, ready endpoints and successful traffic. Check the target hosts a replica and no control plane.",
+        "Controlled fault": "Pause one verified owned worker container only, with an independent host watchdog to resume it. Bound the test and use explicit lab tolerations.",
+        "Observable symptoms": "Watch node readiness, endpoint eligibility, replacement placement and request losses over time.",
+        "Hypotheses": "Compare node heartbeat loss, an isolated app crash, slow eviction and insufficient spare capacity.",
+        "Investigation and root cause": "Align node conditions with scheduling events and pod UIDs. Confirm replacement pods are placed on a different worker before restoring the paused one.",
+        "Recovery": "Resume the exact worker even on abort, wait for Ready and verify replica count, endpoint health and no paused resources.",
+        "Automated test": "Require node condition change and cross-node replacement within the declared budget. Test cancellation and watchdog recovery independently.",
+        "Evidence": "Record placement, tolerations, event timeline, latency, errors and worker state after cleanup.",
+        "Postmortem": "Quantify recovery delay, discuss correlated single-host failures and document spare-capacity requirements."
+      }
+    },
+    {
+      "id": "L15",
+      "slug": "traffic",
+      "name": "Traffic spike and horizontal autoscaling",
+      "priority": "P1",
+      "sprint": "S08",
+      "issue": 34,
+      "depends_on": [
+        24,
+        28
+      ],
+      "status": "planned",
+      "steps": {
+        "Environment": "Use a verified local Metrics Server, explicit CPU requests, spare capacity and a bounded HPA range. Configure a short lab stabilization window.",
+        "Healthy baseline": "Check valid metrics, stable minimum replicas and healthy HTTP under steady low traffic.",
+        "Controlled fault": "Ramp local load to a predetermined ceiling with time, error and node-pressure abort thresholds. Hold for several HPA samples.",
+        "Observable symptoms": "Observe CPU utilization, desired replicas, lag to Ready capacity, error ratio and latency under load.",
+        "Hypotheses": "Compare stale metrics, missing requests, HPA ceiling, scheduling constraints and slow startup.",
+        "Investigation and root cause": "Correlate HPA conditions and recommendations with CPU requests, available replicas, queueing and dropped load iterations.",
+        "Recovery": "Stop traffic, verify scale-down after stabilization, remove the test HPA and restore the initial replica count.",
+        "Automated test": "Assert eligible CPU samples, scale-out above minimum without exceeding maximum and eventual scale-in. Fail if the generator saturates.",
+        "Evidence": "Export the load curve, HPA decisions, replica counts, latency and stop reason including any aborted runs.",
+        "Postmortem": "Explain scaling lag and recommend capacity headroom using measured response times and resource cost."
+      }
+    }
+  ]
+}
