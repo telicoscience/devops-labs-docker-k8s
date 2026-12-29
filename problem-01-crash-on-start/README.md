@@ -1,20 +1,9 @@
-# Problem 01 · Container exits on startup
+# L02 · Container exits on startup
 
-**Status** — Exercise design. The app and Docker directories are placeholders.
+[Issue #20](https://github.com/telicoscience/devops-labs-docker-k8s/issues/20) · [Roadmap](../docs/roadmap.md) · [All labs](../README.md)
 
-## Question
+**Planned for S02.** Inspect the design with `k8s-lab plan crashloop`. A live implementation depends on the cluster, service and reversible runner.
 
-How can you tell whether a container failed to start, started and exited, or stayed alive but never became ready?
+The test removes APP_MODE from a single-replica deployment. The local fixture must start and exit with code 42. A missing required ConfigMap could prevent the container from starting and would test a different failure.
 
-## Planned experiment
-
-1. Run a small workload with a deliberately missing configuration value in a disposable local cluster.
-2. Compare pod events, the previous container log and the last termination reason. Record the exit code and restart count.
-3. Supply the missing configuration and wait for the rollout.
-4. Verify readiness, a stable restart count and a successful request. Remove the lab resources.
-
-## Evidence to add
-
-Include a manifest, commands, sanitized before-and-after output and a short explanation of the root cause. Keep the failure reproducible without cloud credentials.
-
-[Back to the lab index](../README.md)
+Correlate previous logs with termination state and repeated restarts. Restore the saved pod template, wait for sustained readiness and verify client traffic. Compare restart counts only within the same pod UID. Capture the timeline and complete the [incident review](../docs/postmortem.md).
